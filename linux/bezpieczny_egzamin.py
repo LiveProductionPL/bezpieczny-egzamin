@@ -159,7 +159,9 @@ def nowy_profil(przegladarka, rodzaj):
         open(os.path.join(profil, 'First Run'), 'w').close()
         os.makedirs(os.path.join(profil, 'Default'), exist_ok=True)
         with open(os.path.join(profil, 'Default', 'Preferences'), 'w', encoding='utf-8') as f:
-            json.dump({'browser': {'has_seen_welcome_page': True}, 'devtools': {'preferences': {'currentDockState': '"undocked"'}}}, f)
+            # bez propozycji tłumaczenia strony (na komputerze z angielskim Linuxem zasłaniała arkusz)
+            json.dump({'browser': {'has_seen_welcome_page': True}, 'devtools': {'preferences': {'currentDockState': '"undocked"'}},
+                       'translate': {'enabled': False}, 'translate_blocked_languages': ['pl']}, f)
     else:
         with open(os.path.join(profil, 'user.js'), 'w', encoding='utf-8') as f:
             for k, v in [('general.useragent.override', UA_FIREFOX), ('browser.shell.checkDefaultBrowser', False),
@@ -172,7 +174,7 @@ def nowy_profil(przegladarka, rodzaj):
 
 def polecenie_przegladarki(przegladarka, rodzaj, profil, adres):
     if rodzaj == 'chromium':
-        return [przegladarka, f'--user-data-dir={profil}', '--kiosk', adres, '--no-first-run', '--no-default-browser-check',
+        return [przegladarka, f'--user-data-dir={profil}', '--kiosk', '--start-fullscreen', adres, '--no-first-run', '--no-default-browser-check',
                 '--disable-extensions', '--disable-plugins-discovery', '--disable-sync', '--disable-translate',
                 '--disable-features=Translate,EdgeSidebar,msEdgeSidebarV2,msHubApps,msWelcomePage',
                 f'--user-agent={UA_CHROMIUM}']
