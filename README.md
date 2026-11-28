@@ -1,4 +1,4 @@
-# Bezpieczny Egzamin (Windows Client)
+# Bezpieczny Egzamin (Windows i Linux)
 
 **Bezpieczny Egzamin** to otwartoźródłowa aplikacja kliencka dla systemu Windows (C# / .NET WinForms), przeznaczona dla uczniów i szkół korzystających z platformy edukacyjnej [egzamin.info.pl](https://egzamin.info.pl/).
 
@@ -35,3 +35,19 @@ Wymagania: System Windows 10/11 z wbudowanym kompilatorem `.NET Framework 4.x` (
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build_and_sign.ps1
 ```
+
+---
+
+## Linux
+
+Wersja na Linuxa jest w folderze [`linux/`](./linux): ten sam program w Pythonie 3 z GTK 3 (okno z kodem PIN, pliki `.egz`,
+linki `egzamin://`, sprawdzenie jednego ekranu, przeglądarka na pełnym ekranie z czystym profilem i podpisanym adresem
+startowym, jak w Windows). Przeglądarka: Google Chrome, Microsoft Edge, Chromium albo Brave (`--kiosk`), a bez nich Firefox
+(`--kiosk`, własny profil). Przeglądarki ze sklepu Snap (Ubuntu) dostają profil w `~/snap/<przeglądarka>/common`.
+
+* `bezpieczny-egzamin_<wersja>_all.deb` — Ubuntu, Debian, Mint (dociąga `python3-gi` i `gir1.2-gtk-3.0`),
+* `BezpiecznyEgzamin-<wersja>-x86_64.AppImage` — inne Linuxy z Pythonem 3 i GTK 3; przy starcie dopisuje obsługę `.egz`
+  i `egzamin://` w `~/.local/share` (jak program w Windows do rejestru).
+
+Budowa i próba (zrzuty ekranu) na Ubuntu GitHuba: `.github/workflows/linux.yml` (`linux/zbuduj.sh`).
+Testy bez okien: `python3 linux/test_bezpieczny_egzamin.py`.
