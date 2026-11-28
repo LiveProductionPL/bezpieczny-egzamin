@@ -1,0 +1,93 @@
+# Bezpieczny Egzamin na Linuxa: testy, pakiet .deb i plik AppImage na Ubuntu GitHuba, potem próba jak u ucznia:
+# instalacja .deb, okno startowe, uruchomienie stanowiska w Chrome na pełnym ekranie (egzamin.info.pl) i zrzuty ekranu.
+# Pliki: artefakt „bezpieczny-egzamin-linux-<wersja>”, zrzuty i dzienniki: „bezpieczny-egzamin-linux-proba-<wersja>”.
+name: Bezpieczny Egzamin na Linuxa
+
+on:
+  push:
+    branches: [linux]
+    paths: ['linux/**', '.github/workflows/linux.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Narzędzia
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools xvfb imagemagick dbus-x11 fuse3 python3-gi gir1.2-gtk-3.0 > /dev/null
+
+      - name: Testy (podpis jak w PHP na serwerze, linki, pliki .egz, profile)
+        run: python3 linux/test_bezpieczny_egzamin.py --php
+
+      - name: Budowa .deb i AppImage
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/runtime-x86_64" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          APPIMAGE_RUNTIME="$RUNNER_TEMP/runtime-x86_64" bash linux/zbuduj.sh
+
+      - name: Wersja
+        id: wersja
+        run: echo "wersja=$(sed -n "s/^APP_VERSION = '\(.*\)'$/\1/p" linux/bezpieczny_egzamin.py)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bezpieczny-egzamin-linux-${{ steps.wersja.outputs.wersja }}
+          path: wydanie/*
+          retention-days: 30
+
+      - name: Próba (zrzuty ekranu)
+        continue-on-error: true
+        run: |
+          set -x
+          P=wydanie-proba; mkdir -p $P
+          zrzut() { import -display :99 -window root "$P/$1.png" || echo "bez zrzutu $1" >> $P/stan.txt; }
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)"
+          sleep 2
+          sudo apt-get install -y -qq ./wydanie/bezpieczny-egzamin_*_all.deb > $P/instalacja.txt 2>&1 || echo "instalacja .deb NIEUDANA" >> $P/stan.txt
+          echo "wersja: $(bezpieczny-egzamin --wersja)" >> $P/stan.txt
+          echo "przeglądarka: $(command -v google-chrome-stable google-chrome chromium firefox | head -1)" >> $P/stan.txt
+
+          # 1. okno startowe z pakietu .deb
+          bezpieczny-egzamin > $P/dziennik-okno.txt 2>&1 &
+          sleep 6; zrzut 1-okno; pkill -f bezpieczny_egzamin.py || true; sleep 1
+
+          # 2. link egzamin:// → Chrome na pełnym ekranie z podpisanym adresem i User-Agentem programu
+          bezpieczny-egzamin 'egzamin://start?code=' > $P/dziennik-link.txt 2>&1 || true
+          sleep 15; zrzut 2-stanowisko
+          pgrep -af -- '--kiosk' | head -1 | tr ' ' '\n' | grep -E -- '--kiosk|--user-agent|egz_sig|user-data-dir|BezpiecznyEgzamin' > $P/chrome-argumenty.txt || echo "Chrome bez --kiosk" >> $P/stan.txt
+          pkill -f -- '--kiosk' || true; sleep 2
+
+          # 3. plik .egz
+          printf '{"app":"BezpiecznyEgzamin","code":"","host":"https://egzamin.info.pl","config_key":"GLOBAL","block_multi_display":true}' > $RUNNER_TEMP/test.egz
+          bezpieczny-egzamin $RUNNER_TEMP/test.egz > $P/dziennik-egz.txt 2>&1 || true
+          sleep 8; pgrep -f -- '--kiosk' > /dev/null && echo "plik .egz: Chrome uruchomiony" >> $P/stan.txt || echo "plik .egz: BEZ Chrome" >> $P/stan.txt
+          pkill -f -- '--kiosk' || true; sleep 2
+
+          # 4. AppImage: okno startowe i wpis w menu programów
+          A=$(ls wydanie/*.AppImage); chmod +x "$A"
+          "$A" > $P/dziennik-appimage.txt 2>&1 &
+          sleep 6; zrzut 3-appimage; pkill -f bezpieczny_egzamin.py || true
+          ls -l ~/.local/share/applications/bezpieczny-egzamin.desktop >> $P/stan.txt 2>&1
+          echo "obsługa egzamin://: $(xdg-mime query default x-scheme-handler/egzamin)" >> $P/stan.txt
+          cat $P/stan.txt $P/chrome-argumenty.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bezpieczny-egzamin-linux-proba-${{ steps.wersja.outputs.wersja }}
+          path: wydanie-proba
+          retention-days: 14
+          if-no-files-found: ignore
